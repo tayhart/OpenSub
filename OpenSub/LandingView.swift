@@ -63,8 +63,8 @@ struct LandingView: View {
                     .navigationBarTitleDisplayMode(.inline)
             }
             .sheet(isPresented: $showingCreateSheet) {
-                CreateSubsheetView { title, tag in
-                    createSubsheet(title: title, tag: tag)
+                CreateSubsheetView { title, tag, opponentName in
+                    createSubsheet(title: title, tag: tag, opponentName: opponentName)
                 }
             }
             .sheet(isPresented: $showingSettings) {
@@ -86,8 +86,11 @@ struct LandingView: View {
         }
     }
 
-    private func createSubsheet(title: String, tag: String) {
+    private func createSubsheet(title: String, tag: String, opponentName: String) {
         let subsheet = Subsheet(title: title, tag: tag)
+        if !opponentName.isEmpty {
+            subsheet.setValue(opponentName, row: 1, column: 0)
+        }
         modelContext.insert(subsheet)
         selectedSubsheet = subsheet
     }
@@ -147,11 +150,12 @@ struct CreateSubsheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
+    @State private var opponentName = ""
     @State private var tag: String
 
-    let onCreate: (String, String) -> Void
+    let onCreate: (String, String, String) -> Void
 
-    init(onCreate: @escaping (String, String) -> Void) {
+    init(onCreate: @escaping (String, String, String) -> Void) {
         self.onCreate = onCreate
         // Default tag to current year
         _tag = State(initialValue: String(Calendar.current.component(.year, from: Date())))
@@ -162,6 +166,7 @@ struct CreateSubsheetView: View {
             Form {
                 Section {
                     TextField("Title", text: $title)
+                    TextField("Opponent Name", text: $opponentName)
                 }
 
                 Section {
@@ -180,7 +185,7 @@ struct CreateSubsheetView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        onCreate(title, tag)
+                        onCreate(title, tag, opponentName)
                         dismiss()
                     }
                     .disabled(title.isEmpty)

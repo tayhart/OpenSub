@@ -176,11 +176,10 @@ struct SubsheetView: View {
             }
         }()
 
-        // Cell (1, 0) is the opponent team name - editable
-        // Data cells (row >= 2, column >= 1) are editable
-        let isOpponentCell = row == 1 && column == 0
-        let isDataCell = row >= frozenRows && column >= frozenColumns
-        let isEditable = isOpponentCell || isDataCell
+        // Cell (0, 0) shows team name from settings - not editable here
+        // All other cells are editable (including score rows and opponent name)
+        let isTeamNameCell = row == 0 && column == 0
+        let isEditable = !isTeamNameCell
         let cellContent = cellLabel(row: row, column: column)
 
         Text(cellContent)
@@ -205,17 +204,10 @@ struct SubsheetView: View {
             // Second row first column - opponent team name (editable)
             let stored = subsheet.getValue(row: row, column: column)
             return stored.isEmpty ? "Opponent" : stored
-        } else if row == 0 {
-            // Column headers (A, B, C, ...)
-            return columnName(column)
-        } else if row == 1 {
-            // Second header row
-            let stored = subsheet.getValue(row: row, column: column)
-            return stored.isEmpty ? "Header \(columnName(column))" : stored
         } else {
-            // Data cells
+            // All other cells (including score rows) - show stored value or empty
             let stored = subsheet.getValue(row: row, column: column)
-            return stored.isEmpty ? "" : stored
+            return stored
         }
     }
 
