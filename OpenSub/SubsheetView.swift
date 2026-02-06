@@ -117,7 +117,7 @@ struct SubsheetView: View {
         case .score:
             ScoreCell(
                 value: subsheet.getValue(row: row, column: column),
-                onTap: { editingCell = CellPosition(row: row, column: column) }
+                onTap: { toggleScoreCell(row: row, column: column) }
             )
             .frame(width: cellWidth, height: cellHeight)
         case .point:
@@ -172,6 +172,36 @@ struct SubsheetView: View {
             }
         }
         return count
+    }
+
+    private func toggleScoreCell(row: Int, column: Int) {
+        let currentValue = subsheet.getValue(row: row, column: column)
+        let otherRow = row == 0 ? 1 : 0
+
+        if currentValue.isEmpty {
+            let leftColumn = column - 1
+            if leftColumn < 1 {
+                // First score column - tapped row gets 1, other row gets 0
+                subsheet.setValue("1", row: row, column: column)
+                subsheet.setValue("0", row: otherRow, column: column)
+            } else {
+                // Check if left cell has a value
+                let leftValue = subsheet.getValue(row: row, column: leftColumn)
+                if !leftValue.isEmpty {
+                    // Tapped row: left value + 1
+                    let leftNumber = Int(leftValue) ?? 0
+                    subsheet.setValue("\(leftNumber + 1)", row: row, column: column)
+
+                    // Other row: carry forward its own left value
+                    let otherLeftValue = subsheet.getValue(row: otherRow, column: leftColumn)
+                    subsheet.setValue(otherLeftValue, row: otherRow, column: column)
+                }
+            }
+        } else {
+            // Clear both cells if already filled
+            subsheet.setValue("", row: row, column: column)
+            subsheet.setValue("", row: otherRow, column: column)
+        }
     }
 }
 
