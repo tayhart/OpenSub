@@ -18,16 +18,11 @@ struct SubsheetView: View {
 
     let totalColumns = 31
     let totalRows = 24
-    let frozenColumns = 1
-    let frozenRows = 2
-
-    let cellWidth: CGFloat = 100
+    let cellWidth: CGFloat = 44
     let cellHeight: CGFloat = 40
-    let frozenColumnWidth: CGFloat = 120
+    let firstColumnWidth: CGFloat = 120
 
-    @State private var scrollOffset: CGPoint = .zero
     @State private var editingCell: CellPosition?
-    @State private var editingText: String = ""
     @State private var showingSettings = false
 
     struct CellPosition: Equatable {
@@ -35,53 +30,35 @@ struct SubsheetView: View {
         let column: Int
     }
 
+    enum CellType {
+        case team       // (0, 0) - Your team name
+        case opponent   // (1, 0) - Opponent team name
+        case player     // Column 0, rows 2+ - Player names
+        case score      // Rows 0-1, columns 1+ - Score tracking
+        case point      // Rows 2+, columns 1+ - Point data
+    }
+
+    private func cellType(row: Int, column: Int) -> CellType {
+        if row == 0 && column == 0 {
+            return .team
+        } else if row == 1 && column == 0 {
+            return .opponent
+        } else if column == 0 {
+            return .player
+        } else if row < 2 {
+            return .score
+        } else {
+            return .point
+        }
+    }
+
     var body: some View {
-        GeometryReader { geometry in
+        ScrollView([.horizontal, .vertical], showsIndicators: true) {
             VStack(spacing: 0) {
-                // Top section: frozen rows
-                HStack(spacing: 0) {
-                    // Top-left corner (completely frozen)
-                    frozenCorner
-
-                    // Top header row (scrolls horizontally only)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        topHeaderRows
-                            .offset(x: -scrollOffset.x)
-                    }
-                    .disabled(true)
-                }
-                .frame(height: cellHeight * CGFloat(frozenRows))
-
-                // Bottom section: main content area
-                HStack(spacing: 0) {
-                    // Left frozen column (scrolls vertically only)
-                    ScrollView(.vertical, showsIndicators: false) {
-                        leftFrozenColumn
-                            .offset(y: -scrollOffset.y)
-                    }
-                    .disabled(true)
-                    .frame(width: frozenColumnWidth)
-
-                    // Main scrollable content
-                    ScrollViewReader { proxy in
-                        ScrollView([.horizontal, .vertical], showsIndicators: true) {
-                            mainContent
-                                .background(
-                                    GeometryReader { geo in
-                                        Color.clear
-                                            .preference(
-                                                key: ScrollOffsetPreferenceKey.self,
-                                                value: CGPoint(
-                                                    x: -geo.frame(in: .named("scroll")).origin.x,
-                                                    y: -geo.frame(in: .named("scroll")).origin.y
-                                                )
-                                            )
-                                    }
-                                )
-                        }
-                        .coordinateSpace(name: "scroll")
-                        .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
-                            scrollOffset = value
+                ForEach(0..<totalRows, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(0..<totalColumns, id: \.self) { column in
+                            cellView(row: row, column: column)
                         }
                     }
                 }
@@ -116,98 +93,39 @@ struct SubsheetView: View {
         }
     }
 
-    // MARK: - Frozen Corner (top-left)
-    private var frozenCorner: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<frozenRows, id: \.self) { row in
-                cellView(row: row, column: 0, isHeader: true, isFrozenColumn: true)
-            }
-        }
-        .frame(width: frozenColumnWidth)
-    }
-
-    // MARK: - Top Header Rows (frozen rows, scrollable columns)
-    private var topHeaderRows: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<frozenRows, id: \.self) { row in
-                HStack(spacing: 0) {
-                    ForEach(frozenColumns..<totalColumns, id: \.self) { column in
-                        cellView(row: row, column: column, isHeader: true, isFrozenColumn: false)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Left Frozen Column (frozen column, scrollable rows)
-    private var leftFrozenColumn: some View {
-        VStack(spacing: 0) {
-            ForEach(frozenRows..<totalRows, id: \.self) { row in
-                cellView(row: row, column: 0, isHeader: false, isFrozenColumn: true)
-            }
-        }
-    }
-
-    // MARK: - Main Content (scrollable both directions)
-    private var mainContent: some View {
-        VStack(spacing: 0) {
-            ForEach(frozenRows..<totalRows, id: \.self) { row in
-                HStack(spacing: 0) {
-                    ForEach(frozenColumns..<totalColumns, id: \.self) { column in
-                        cellView(row: row, column: column, isHeader: false, isFrozenColumn: false)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: - Cell View
     @ViewBuilder
-    private func cellView(row: Int, column: Int, isHeader: Bool, isFrozenColumn: Bool) -> some View {
-        let backgroundColor: Color = {
-            if isHeader && isFrozenColumn {
-                return Color(.systemGray4)
-            } else if isHeader {
-                return Color(.systemGray5)
-            } else if isFrozenColumn {
-                return Color(.systemGray6)
-            } else {
-                return Color(.systemBackground)
-            }
-        }()
+    private func cellView(row: Int, column: Int) -> some View {
+        let type = cellType(row: row, column: column)
 
-        // Cell (0, 0) shows team name from settings - not editable here
-        // All other cells are editable (including score rows and opponent name)
-        let isTeamNameCell = row == 0 && column == 0
-        let isEditable = !isTeamNameCell
-        let cellContent = cellLabel(row: row, column: column)
-
-        Text(cellContent)
-            .font(.system(size: 14))
-            .frame(width: isFrozenColumn ? frozenColumnWidth : cellWidth, height: cellHeight)
-            .background(backgroundColor)
-            .border(Color(.separator), width: 0.5)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isEditable {
-                    editingCell = CellPosition(row: row, column: column)
-                }
-            }
-    }
-
-    private func cellLabel(row: Int, column: Int) -> String {
-        if row == 0 && column == 0 {
-            // Top-left cell shows team name
-            let teamName = team?.name ?? ""
-            return teamName.isEmpty ? "Team" : teamName
-        } else if row == 1 && column == 0 {
-            // Second row first column - opponent team name (editable)
-            let stored = subsheet.getValue(row: row, column: column)
-            return stored.isEmpty ? "Opponent" : stored
-        } else {
-            // All other cells (including score rows) - show stored value or empty
-            let stored = subsheet.getValue(row: row, column: column)
-            return stored
+        switch type {
+        case .team:
+            TeamCell(teamName: team?.name ?? "")
+                .frame(width: firstColumnWidth, height: cellHeight)
+        case .opponent:
+            OpponentCell(
+                opponentName: subsheet.getValue(row: row, column: column),
+                onTap: { editingCell = CellPosition(row: row, column: column) }
+            )
+            .frame(width: firstColumnWidth, height: cellHeight)
+        case .player:
+            PlayerCell(
+                playerName: subsheet.getValue(row: row, column: column),
+                pointsPlayed: countPointsPlayed(row: row)
+            )
+            .frame(width: firstColumnWidth, height: cellHeight)
+        case .score:
+            ScoreCell(
+                value: subsheet.getValue(row: row, column: column),
+                onTap: { editingCell = CellPosition(row: row, column: column) }
+            )
+            .frame(width: cellWidth, height: cellHeight)
+        case .point:
+            PointCell(
+                value: subsheet.getValue(row: row, column: column),
+                onTap: { togglePointCell(row: row, column: column) }
+            )
+            .frame(width: cellWidth, height: cellHeight)
         }
     }
 
@@ -221,11 +139,139 @@ struct SubsheetView: View {
         } while idx >= 0
         return name
     }
+
+    private func countPointsPlayed(row: Int) -> Int {
+        // Count non-empty point cells in this row (columns 1+)
+        var count = 0
+        for column in 1..<totalColumns {
+            if !subsheet.getValue(row: row, column: column).isEmpty {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func togglePointCell(row: Int, column: Int) {
+        let currentValue = subsheet.getValue(row: row, column: column)
+        if currentValue.isEmpty {
+            // Check if we've reached the limit of 7 per column
+            if countFilledInColumn(column: column) < 7 {
+                subsheet.setValue("1", row: row, column: column)
+            }
+        } else {
+            subsheet.setValue("", row: row, column: column)
+        }
+    }
+
+    private func countFilledInColumn(column: Int) -> Int {
+        // Count filled point cells in this column (rows 2+)
+        var count = 0
+        for row in 2..<totalRows {
+            if !subsheet.getValue(row: row, column: column).isEmpty {
+                count += 1
+            }
+        }
+        return count
+    }
 }
 
 // MARK: - Cell Position Identifiable
 extension SubsheetView.CellPosition: Identifiable {
     var id: String { "\(row),\(column)" }
+}
+
+// MARK: - Team Cell
+struct TeamCell: View {
+    let teamName: String
+
+    var body: some View {
+        Text(teamName.isEmpty ? "Team" : teamName)
+            .font(.system(size: 14, weight: .semibold))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGray4))
+            .border(Color(.separator), width: 0.5)
+    }
+}
+
+// MARK: - Opponent Cell
+struct OpponentCell: View {
+    let opponentName: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Text(opponentName.isEmpty ? "Opponent" : opponentName)
+            .font(.system(size: 14, weight: .semibold))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGray4))
+            .border(Color(.separator), width: 0.5)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+    }
+}
+
+// MARK: - Player Cell
+struct PlayerCell: View {
+    let playerName: String
+    let pointsPlayed: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Spacer()
+            Text("\(pointsPlayed)")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.black)
+                .frame(width: 24, height: 24)
+                .background(Color.white)
+                .clipShape(Circle())
+            Text(playerName)
+                .font(.system(size: 14))
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .background(Color(.systemGray6))
+        .border(Color(.separator), width: 0.5)
+    }
+}
+
+// MARK: - Score Cell
+struct ScoreCell: View {
+    let value: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Text(value)
+            .font(.system(size: 14, weight: .medium))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGray5))
+            .border(Color(.separator), width: 0.5)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+    }
+}
+
+// MARK: - Point Cell
+struct PointCell: View {
+    let value: String
+    let onTap: () -> Void
+
+    private var isFilled: Bool {
+        !value.isEmpty
+    }
+
+    var body: some View {
+        ZStack {
+            if isFilled {
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundColor(.accentColor)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground))
+        .border(Color(.separator), width: isFilled ? 2 : 0.5)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+    }
 }
 
 // MARK: - Cell Editor View
@@ -269,15 +315,6 @@ struct CellEditorView: View {
             }
         }
         .presentationDetents([.medium])
-    }
-}
-
-// MARK: - Scroll Offset Preference Key
-struct ScrollOffsetPreferenceKey: PreferenceKey {
-    static var defaultValue: CGPoint = .zero
-
-    static func reduce(value: inout CGPoint, nextValue: () -> CGPoint) {
-        value = nextValue()
     }
 }
 
