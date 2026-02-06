@@ -10,7 +10,7 @@ import SwiftData
 
 @Model
 final class Settings {
-    var team: Team?
+    var currentTeam: Team?
 
     init() {
     }
@@ -18,14 +18,9 @@ final class Settings {
     static func getOrCreate(context: ModelContext) -> Settings {
         let descriptor = FetchDescriptor<Settings>()
         if let existing = try? context.fetch(descriptor).first {
-            // Ensure team exists
-            if existing.team == nil {
-                existing.team = Team.getOrCreate(context: context)
-            }
             return existing
         }
         let settings = Settings()
-        settings.team = Team.getOrCreate(context: context)
         context.insert(settings)
         return settings
     }

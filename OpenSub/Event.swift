@@ -15,6 +15,7 @@ final class Event {
     var createdAt: Date
     @Relationship(deleteRule: .cascade, inverse: \Subsheet.event)
     var games: [Subsheet]
+    var team: Team?
 
     init(name: String) {
         self.id = UUID()

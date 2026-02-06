@@ -16,6 +16,20 @@ struct LandingView: View {
     @State private var showingCreateSheet = false
     @State private var showingSettings = false
     @State private var selectedSubsheet: Subsheet?
+    @State private var editingTeam: Team?
+    @State private var isCreatingTeam = false
+
+    private var settings: Settings {
+        Settings.getOrCreate(context: modelContext)
+    }
+
+    private var hasTeamSelected: Bool {
+        settings.currentTeam != nil
+    }
+
+    private var canCreateGame: Bool {
+        hasTeamSelected && selectedEvent != nil
+    }
 
     private let menuWidth: CGFloat = 280
 
@@ -32,41 +46,89 @@ struct LandingView: View {
         ZStack(alignment: .leading) {
             // Main content
             NavigationStack {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        // Create new button
-                        Button(action: { showingCreateSheet = true }) {
-                            VStack {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 40))
-                                    .foregroundColor(.accentColor)
-                                Text("New Game")
-                                    .font(.headline)
-                                    .foregroundColor(.primary)
-                            }
-                            .frame(height: 140)
-                            .frame(maxWidth: .infinity)
-                            .background(Color(.systemGray6))
-                            .cornerRadius(12)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8]))
-                                    .foregroundColor(.accentColor.opacity(0.5))
-                            )
-                        }
-                        .buttonStyle(.plain)
+                Group {
+                    if hasTeamSelected {
+                        if selectedEvent != nil {
+                            ScrollView {
+                                LazyVGrid(columns: columns, spacing: 16) {
+                                    // Create new button
+                                    Button(action: { showingCreateSheet = true }) {
+                                        VStack {
+                                            Image(systemName: "plus.circle.fill")
+                                                .font(.system(size: 40))
+                                                .foregroundColor(.accentColor)
+                                            Text("New Game")
+                                                .font(.headline)
+                                                .foregroundColor(.primary)
+                                        }
+                                        .frame(height: 140)
+                                        .frame(maxWidth: .infinity)
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(12)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12)
+                                                .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8]))
+                                                .foregroundColor(.accentColor.opacity(0.5))
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
 
-                        // Existing games
-                        ForEach(games) { game in
-                            SubsheetCard(subsheet: game)
-                                .onTapGesture {
-                                    selectedSubsheet = game
+                                    // Existing games
+                                    ForEach(games) { game in
+                                        SubsheetCard(subsheet: game)
+                                            .onTapGesture {
+                                                selectedSubsheet = game
+                                            }
+                                    }
                                 }
+                                .padding()
+                            }
+                        } else {
+                            VStack {
+                                Spacer()
+                                Image(systemName: "folder.badge.plus")
+                                    .font(.system(size: 60))
+                                    .foregroundColor(.secondary)
+                                Text("Create an event to get started")
+                                    .font(.headline)
+                                    .foregroundColor(.secondary)
+                                    .padding(.top)
+                                Button(action: { withAnimation { isMenuOpen = true } }) {
+                                    Text("Open Menu")
+                                        .padding(.horizontal, 24)
+                                        .padding(.vertical, 12)
+                                        .background(Color.accentColor)
+                                        .foregroundColor(.white)
+                                        .cornerRadius(8)
+                                }
+                                .padding(.top)
+                                Spacer()
+                            }
+                        }
+                    } else {
+                        VStack {
+                            Spacer()
+                            Image(systemName: "person.3.fill")
+                                .font(.system(size: 60))
+                                .foregroundColor(.secondary)
+                            Text("Select a team to get started")
+                                .font(.headline)
+                                .foregroundColor(.secondary)
+                                .padding(.top)
+                            Button(action: { withAnimation { isMenuOpen = true } }) {
+                                Text("Select Team")
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 12)
+                                    .background(Color.accentColor)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(8)
+                            }
+                            .padding(.top)
+                            Spacer()
                         }
                     }
-                    .padding()
                 }
-                .navigationTitle(selectedEvent?.name ?? "OpenSub")
+                .navigationTitle(navigationTitle)
                 .navigationBarTitleDisplayMode(.large)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
@@ -81,26 +143,35 @@ struct LandingView: View {
                         .navigationTitle(subsheet.title)
                         .navigationBarTitleDisplayMode(.inline)
                 }
+                .navigationDestination(item: $editingTeam) { team in
+                    TeamEditorView(team: team, isNewTeam: isCreatingTeam) {
+                        settings.currentTeam = team
+                        isCreatingTeam = false
+                    }
+                }
                 .sheet(isPresented: $showingCreateSheet) {
                     CreateSubsheetView { title, tag, opponentName in
                         createSubsheet(title: title, tag: tag, opponentName: opponentName)
                     }
                 }
                 .sheet(isPresented: $showingSettings) {
-                    let settings = Settings.getOrCreate(context: modelContext)
-                    SettingsView(team: settings.team!)
+                    if let event = selectedEvent {
+                        EventSettingsView(event: event)
+                    }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    Button(action: { showingSettings = true }) {
-                        Image(systemName: "gearshape.fill")
-                            .font(.title2)
-                            .foregroundColor(.white)
-                            .frame(width: 50, height: 50)
-                            .background(Color.accentColor)
-                            .clipShape(Circle())
-                            .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
+                    if selectedEvent != nil {
+                        Button(action: { showingSettings = true }) {
+                            Image(systemName: "gearshape.fill")
+                                .font(.title2)
+                                .foregroundColor(.white)
+                                .frame(width: 50, height: 50)
+                                .background(Color.accentColor)
+                                .clipShape(Circle())
+                                .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
+                        }
+                        .padding(24)
                     }
-                    .padding(24)
                 }
             }
             .offset(x: isMenuOpen ? menuWidth : 0)
@@ -118,47 +189,49 @@ struct LandingView: View {
             }
 
             // Side menu
-            SideMenuView(selectedEvent: $selectedEvent, isMenuOpen: $isMenuOpen)
-                .frame(width: menuWidth)
-                .offset(x: isMenuOpen ? 0 : -menuWidth)
-                .shadow(color: isMenuOpen ? .black.opacity(0.2) : .clear, radius: 10)
+            SideMenuView(
+                selectedEvent: $selectedEvent,
+                isMenuOpen: $isMenuOpen,
+                settings: settings,
+                editingTeam: $editingTeam,
+                isCreatingTeam: $isCreatingTeam
+            )
+            .frame(width: menuWidth)
+            .offset(x: isMenuOpen ? 0 : -menuWidth)
+            .shadow(color: isMenuOpen ? .black.opacity(0.2) : .clear, radius: 10)
         }
         .animation(.easeInOut(duration: 0.25), value: isMenuOpen)
-        .onAppear {
-            migrateOrphanedGames()
+    }
+
+    private var navigationTitle: String {
+        if let event = selectedEvent {
+            return event.name
+        } else if hasTeamSelected {
+            return "No Event"
+        } else {
+            return "OpenSub"
         }
     }
 
     private func createSubsheet(title: String, tag: String, opponentName: String) {
-        guard let event = selectedEvent else { return }
+        guard let event = selectedEvent,
+              let team = settings.currentTeam else { return }
 
         let subsheet = Subsheet(title: title, tag: tag)
         if !opponentName.isEmpty {
             subsheet.setValue(opponentName, row: 1, column: 0)
         }
+
+        // Populate player names in the first column starting at row 2
+        for (index, player) in team.players.enumerated() {
+            let row = index + 2 // Start after the two header rows
+            subsheet.setValue(player.name, row: row, column: 0)
+        }
+
         subsheet.event = event
         event.games.append(subsheet)
         modelContext.insert(subsheet)
         selectedSubsheet = subsheet
-    }
-
-    private func migrateOrphanedGames() {
-        // Migrate any existing games without an event to the default "Test" event
-        let descriptor = FetchDescriptor<Subsheet>(
-            predicate: #Predicate { $0.event == nil }
-        )
-        guard let orphanedGames = try? modelContext.fetch(descriptor),
-              !orphanedGames.isEmpty else { return }
-
-        let defaultEvent = Event.getOrCreateDefault(context: modelContext)
-        for game in orphanedGames {
-            game.event = defaultEvent
-            defaultEvent.games.append(game)
-        }
-
-        if selectedEvent == nil {
-            selectedEvent = defaultEvent
-        }
     }
 }
 
@@ -264,5 +337,5 @@ struct CreateSubsheetView: View {
 
 #Preview {
     LandingView()
-        .modelContainer(for: [Event.self, Subsheet.self, Settings.self, Team.self, Player.self], inMemory: true)
+        .modelContainer(for: [Event.self, Subsheet.self, Settings.self, Team.self, Player.self, Role.self], inMemory: true)
 }

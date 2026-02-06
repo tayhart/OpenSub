@@ -17,6 +17,7 @@ struct OpenSubApp: App {
             Settings.self,
             Team.self,
             Player.self,
+            Role.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

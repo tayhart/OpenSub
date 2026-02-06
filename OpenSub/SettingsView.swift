@@ -27,17 +27,9 @@ struct SettingsView: View {
                 Section {
                     ForEach(team.players) { player in
                         NavigationLink {
-                            PlayerDetailView(player: player)
+                            PlayerDetailView(player: player, team: team)
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(player.name)
-                                    .font(.body)
-                                if !player.roles.isEmpty {
-                                    Text(player.roles.joined(separator: ", "))
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
+                            PlayerRow(player: player, team: team)
                         }
                     }
                     .onDelete(perform: deletePlayers)
@@ -80,7 +72,7 @@ struct AddPlayerView: View {
     let team: Team
 
     @State private var name = ""
-    @State private var rolesText = ""
+    @State private var selectedRoles: Set<String> = []
 
     var body: some View {
         NavigationStack {
@@ -90,9 +82,25 @@ struct AddPlayerView: View {
                 }
 
                 Section {
-                    TextField("Roles (comma separated)", text: $rolesText)
-                } footer: {
-                    Text("Enter roles separated by commas, e.g. \"Handler, Cutter\"")
+                    ForEach(team.roles) { role in
+                        Button(action: { toggleRole(role.name) }) {
+                            HStack {
+                                RoleTagView(role: role)
+                                Spacer()
+                                if selectedRoles.contains(role.name) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.accentColor)
+                                        .font(.title3)
+                                } else {
+                                    Image(systemName: "circle")
+                                        .foregroundColor(.secondary)
+                                        .font(.title3)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Roles")
                 }
             }
             .navigationTitle("Add Player")
@@ -115,13 +123,17 @@ struct AddPlayerView: View {
         .presentationDetents([.medium])
     }
 
-    private func addPlayer() {
-        let roles = rolesText
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+    private func toggleRole(_ roleName: String) {
+        if selectedRoles.contains(roleName) {
+            selectedRoles.remove(roleName)
+        } else {
+            selectedRoles.insert(roleName)
+        }
+    }
 
-        let player = Player(name: name, roles: roles)
+    private func addPlayer() {
+        let roleNames = team.roles.map { $0.name }.filter { selectedRoles.contains($0) }
+        let player = Player(name: name, roles: roleNames)
         player.team = team
         team.players.append(player)
     }
@@ -130,8 +142,9 @@ struct AddPlayerView: View {
 // MARK: - Player Detail View
 struct PlayerDetailView: View {
     @Bindable var player: Player
+    let team: Team
 
-    @State private var rolesText: String = ""
+    @State private var selectedRoles: Set<String> = []
 
     var body: some View {
         Form {
@@ -140,37 +153,59 @@ struct PlayerDetailView: View {
             }
 
             Section {
-                TextField("Roles (comma separated)", text: $rolesText)
-                    .onAppear {
-                        rolesText = player.roles.joined(separator: ", ")
+                ForEach(team.roles) { role in
+                    Button(action: { toggleRole(role.name) }) {
+                        HStack {
+                            RoleTagView(role: role)
+                            Spacer()
+                            if selectedRoles.contains(role.name) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(.accentColor)
+                                    .font(.title3)
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundColor(.secondary)
+                                    .font(.title3)
+                            }
+                        }
                     }
-                    .onChange(of: rolesText) { _, newValue in
-                        player.roles = newValue
-                            .split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                    }
-            } footer: {
-                Text("Enter roles separated by commas")
+                }
+            } header: {
+                Text("Roles")
             }
         }
         .navigationTitle("Edit Player")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            selectedRoles = Set(player.roles)
+        }
+        .onChange(of: selectedRoles) { _, newValue in
+            player.roles = team.roles.map { $0.name }.filter { newValue.contains($0) }
+        }
+    }
+
+    private func toggleRole(_ roleName: String) {
+        if selectedRoles.contains(roleName) {
+            selectedRoles.remove(roleName)
+        } else {
+            selectedRoles.insert(roleName)
+        }
     }
 }
 
 #Preview {
     let container = try! ModelContainer(
-        for: Team.self, Player.self, Settings.self,
+        for: Team.self, Player.self, Settings.self, Role.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
     let team = Team(name: "My Team")
-    let player1 = Player(name: "Alice", roles: ["Handler"])
-    let player2 = Player(name: "Bob", roles: ["Cutter", "Deep"])
+    container.mainContext.insert(team)
+    team.createDefaultRoles()
+    let player1 = Player(name: "Alice", roles: ["O"])
+    let player2 = Player(name: "Bob", roles: ["D"])
     player1.team = team
     player2.team = team
     team.players = [player1, player2]
-    container.mainContext.insert(team)
 
     return SettingsView(team: team)
         .modelContainer(container)

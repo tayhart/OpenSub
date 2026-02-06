@@ -12,8 +12,8 @@ struct SubsheetView: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var subsheet: Subsheet
 
-    private var team: Team {
-        Settings.getOrCreate(context: modelContext).team!
+    private var team: Team? {
+        Settings.getOrCreate(context: modelContext).currentTeam
     }
 
     let totalColumns = 31
@@ -198,7 +198,7 @@ struct SubsheetView: View {
     private func cellLabel(row: Int, column: Int) -> String {
         if row == 0 && column == 0 {
             // Top-left cell shows team name
-            let teamName = team.name
+            let teamName = team?.name ?? ""
             return teamName.isEmpty ? "Team" : teamName
         } else if row == 1 && column == 0 {
             // Second row first column - opponent team name (editable)
@@ -283,16 +283,22 @@ struct ScrollOffsetPreferenceKey: PreferenceKey {
 
 #Preview {
     let container = try! ModelContainer(
-        for: Subsheet.self, Settings.self, Team.self, Player.self,
+        for: Event.self, Subsheet.self, Team.self, Player.self, Settings.self, Role.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
-    let subsheet = Subsheet(title: "Preview Sheet")
     let team = Team(name: "My Team")
-    let settings = Settings()
-    settings.team = team
-    container.mainContext.insert(subsheet)
     container.mainContext.insert(team)
+    team.createDefaultRoles()
+    let settings = Settings()
+    settings.currentTeam = team
+    let event = Event(name: "Test Event")
+    event.team = team
+    let subsheet = Subsheet(title: "Preview Sheet")
+    subsheet.event = event
+    event.games.append(subsheet)
     container.mainContext.insert(settings)
+    container.mainContext.insert(event)
+    container.mainContext.insert(subsheet)
 
     return SubsheetView(subsheet: subsheet)
         .modelContainer(container)
