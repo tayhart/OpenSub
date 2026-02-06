@@ -16,12 +16,22 @@ final class Subsheet {
     var createdAt: Date
     var cellData: [String: String]
 
+    // Game settings
+    var startedOnOffense: Bool
+    var timeoutsTaken: Int
+    var opponentTimeoutsTaken: Int
+    var startedOnLeftSide: Bool
+
     init(title: String, tag: String = "") {
         self.id = UUID()
         self.title = title
         self.tag = tag.isEmpty ? String(Calendar.current.component(.year, from: Date())) : tag
         self.createdAt = Date()
         self.cellData = [:]
+        self.startedOnOffense = true
+        self.timeoutsTaken = 0
+        self.opponentTimeoutsTaken = 0
+        self.startedOnLeftSide = true
     }
 
     // MARK: - Cell Access Helpers

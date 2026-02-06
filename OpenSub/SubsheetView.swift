@@ -9,7 +9,12 @@ import SwiftUI
 import SwiftData
 
 struct SubsheetView: View {
+    @Environment(\.modelContext) private var modelContext
     @Bindable var subsheet: Subsheet
+
+    private var team: Team {
+        Settings.getOrCreate(context: modelContext).team!
+    }
 
     let totalColumns = 31
     let totalRows = 24
@@ -23,6 +28,7 @@ struct SubsheetView: View {
     @State private var scrollOffset: CGPoint = .zero
     @State private var editingCell: CellPosition?
     @State private var editingText: String = ""
+    @State private var showingSettings = false
 
     struct CellPosition: Equatable {
         let row: Int
@@ -83,12 +89,30 @@ struct SubsheetView: View {
         }
         .background(Color(.systemBackground))
         .sheet(item: $editingCell) { cell in
+            let isOpponentCell = cell.row == 1 && cell.column == 0
+            let label = isOpponentCell ? "Opponent Team" : "\(columnName(cell.column))\(cell.row + 1)"
+
             CellEditorView(
                 value: subsheet.getValue(row: cell.row, column: cell.column),
-                cellLabel: "\(columnName(cell.column))\(cell.row + 1)"
+                cellLabel: label
             ) { newValue in
                 subsheet.setValue(newValue, row: cell.row, column: cell.column)
             }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SubsheetSettingsView(subsheet: subsheet)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Button(action: { showingSettings = true }) {
+                Image(systemName: "list.clipboard.fill")
+                    .font(.title2)
+                    .foregroundColor(.white)
+                    .frame(width: 50, height: 50)
+                    .background(Color.accentColor)
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
+            }
+            .padding(24)
         }
     }
 
@@ -152,7 +176,11 @@ struct SubsheetView: View {
             }
         }()
 
-        let isEditable = !isHeader && !isFrozenColumn
+        // Cell (1, 0) is the opponent team name - editable
+        // Data cells (row >= 2, column >= 1) are editable
+        let isOpponentCell = row == 1 && column == 0
+        let isDataCell = row >= frozenRows && column >= frozenColumns
+        let isEditable = isOpponentCell || isDataCell
         let cellContent = cellLabel(row: row, column: column)
 
         Text(cellContent)
@@ -169,11 +197,19 @@ struct SubsheetView: View {
     }
 
     private func cellLabel(row: Int, column: Int) -> String {
-        if row == 0 {
+        if row == 0 && column == 0 {
+            // Top-left cell shows team name
+            let teamName = team.name
+            return teamName.isEmpty ? "Team" : teamName
+        } else if row == 1 && column == 0 {
+            // Second row first column - opponent team name (editable)
+            let stored = subsheet.getValue(row: row, column: column)
+            return stored.isEmpty ? "Opponent" : stored
+        } else if row == 0 {
             // Column headers (A, B, C, ...)
             return columnName(column)
         } else if row == 1 {
-            // Second header row - also editable via stored data
+            // Second header row
             let stored = subsheet.getValue(row: row, column: column)
             return stored.isEmpty ? "Header \(columnName(column))" : stored
         } else {
@@ -254,9 +290,17 @@ struct ScrollOffsetPreferenceKey: PreferenceKey {
 }
 
 #Preview {
-    let container = try! ModelContainer(for: Subsheet.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let container = try! ModelContainer(
+        for: Subsheet.self, Settings.self, Team.self, Player.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
     let subsheet = Subsheet(title: "Preview Sheet")
+    let team = Team(name: "My Team")
+    let settings = Settings()
+    settings.team = team
     container.mainContext.insert(subsheet)
+    container.mainContext.insert(team)
+    container.mainContext.insert(settings)
 
     return SubsheetView(subsheet: subsheet)
         .modelContainer(container)

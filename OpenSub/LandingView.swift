@@ -13,6 +13,7 @@ struct LandingView: View {
     @Query(sort: \Subsheet.createdAt, order: .reverse) private var subsheets: [Subsheet]
 
     @State private var showingCreateSheet = false
+    @State private var showingSettings = false
     @State private var selectedSubsheet: Subsheet?
 
     private let columns = [
@@ -65,6 +66,22 @@ struct LandingView: View {
                 CreateSubsheetView { title, tag in
                     createSubsheet(title: title, tag: tag)
                 }
+            }
+            .sheet(isPresented: $showingSettings) {
+                let settings = Settings.getOrCreate(context: modelContext)
+                SettingsView(team: settings.team!)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Button(action: { showingSettings = true }) {
+                    Image(systemName: "gearshape.fill")
+                        .font(.title2)
+                        .foregroundColor(.white)
+                        .frame(width: 50, height: 50)
+                        .background(Color.accentColor)
+                        .clipShape(Circle())
+                        .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
+                }
+                .padding(24)
             }
         }
     }
@@ -176,5 +193,5 @@ struct CreateSubsheetView: View {
 
 #Preview {
     LandingView()
-        .modelContainer(for: Subsheet.self, inMemory: true)
+        .modelContainer(for: [Subsheet.self, Settings.self, Team.self, Player.self], inMemory: true)
 }

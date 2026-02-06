@@ -13,6 +13,9 @@ struct OpenSubApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Subsheet.self,
+            Settings.self,
+            Team.self,
+            Player.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
