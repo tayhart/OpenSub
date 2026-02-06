@@ -12,6 +12,7 @@ import SwiftData
 struct OpenSubApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
+            Event.self,
             Subsheet.self,
             Settings.self,
             Team.self,

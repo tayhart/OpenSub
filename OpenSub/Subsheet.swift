@@ -22,6 +22,9 @@ final class Subsheet {
     var opponentTimeoutsTaken: Int
     var startedOnLeftSide: Bool
 
+    // Event relationship
+    var event: Event?
+
     init(title: String, tag: String = "") {
         self.id = UUID()
         self.title = title
