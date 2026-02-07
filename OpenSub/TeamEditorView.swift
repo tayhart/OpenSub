@@ -15,10 +15,12 @@ struct TeamEditorView: View {
     @Bindable var team: Team
     let isNewTeam: Bool
     var onSave: (() -> Void)?
+    var onDelete: (() -> Void)?
 
     @State private var showingAddPlayer = false
     @State private var showingAddRole = false
     @State private var editingRole: Role?
+    @State private var showingDeleteConfirmation = false
 
     var body: some View {
         Form {
@@ -61,6 +63,28 @@ struct TeamEditorView: View {
             } header: {
                 Text("Available Roles")
             }
+
+            if !isNewTeam {
+                Section {
+                    Button(role: .destructive, action: { showingDeleteConfirmation = true }) {
+                        HStack {
+                            Spacer()
+                            Text("Delete Team")
+                            Spacer()
+                        }
+                    }
+                }
+            }
+        }
+        .alert("Delete Team?", isPresented: $showingDeleteConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                onDelete?()
+                modelContext.delete(team)
+                dismiss()
+            }
+        } message: {
+            Text("This will permanently delete \"\(team.name)\" and all its players. This action cannot be undone.")
         }
         .navigationTitle(isNewTeam ? "New Team" : "Edit Team")
         .navigationBarTitleDisplayMode(.inline)

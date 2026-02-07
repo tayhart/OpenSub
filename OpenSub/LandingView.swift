@@ -156,6 +156,11 @@ struct LandingView: View {
                     TeamEditorView(team: team, isNewTeam: isCreatingTeam) {
                         settings.currentTeam = team
                         isCreatingTeam = false
+                    } onDelete: {
+                        if settings.currentTeam?.id == team.id {
+                            settings.currentTeam = nil
+                        }
+                        isCreatingTeam = false
                     }
                 }
                 .sheet(isPresented: $showingCreateSheet) {

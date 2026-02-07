@@ -38,10 +38,51 @@ struct OpenSubApp: App {
         }
     }()
 
+    init() {
+        #if DEBUG
+        createDebugDataIfNeeded()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
         .modelContainer(sharedModelContainer)
     }
+
+    #if DEBUG
+    private func createDebugDataIfNeeded() {
+        let context = sharedModelContainer.mainContext
+
+        // Check if any teams exist
+        let descriptor = FetchDescriptor<Team>()
+        let existingTeams = (try? context.fetch(descriptor)) ?? []
+
+        guard existingTeams.isEmpty else { return }
+
+        // Create test team
+        let team = Team(name: "Element")
+        context.insert(team)
+        team.createDefaultRoles()
+
+        // Random first names for players
+        let names = [
+            "Alex", "Jordan", "Taylor", "Morgan", "Casey",
+            "Riley", "Quinn", "Avery", "Parker", "Sage",
+            "River", "Skyler", "Dakota", "Finley", "Rowan",
+            "Cameron", "Hayden", "Emery", "Blake", "Drew",
+            "Jamie", "Reese", "Charlie", "Kendall"
+        ]
+
+        // Create 24 players with random names
+        for (_, name) in names.prefix(24).enumerated() {
+            let player = Player(name: name, roles: [])
+            player.team = team
+            team.players.append(player)
+        }
+
+        try? context.save()
+    }
+    #endif
 }
