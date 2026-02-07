@@ -65,17 +65,6 @@ struct SubsheetView: View {
             }
         }
         .background(Color(.systemBackground))
-        .sheet(item: $editingCell) { cell in
-            let isOpponentCell = cell.row == 1 && cell.column == 0
-            let label = isOpponentCell ? "Opponent Team" : "\(columnName(cell.column))\(cell.row + 1)"
-
-            CellEditorView(
-                value: subsheet.getValue(row: cell.row, column: cell.column),
-                cellLabel: label
-            ) { newValue in
-                subsheet.setValue(newValue, row: cell.row, column: cell.column)
-            }
-        }
         .sheet(isPresented: $showingSettings) {
             SubsheetSettingsView(subsheet: subsheet)
         }
@@ -127,17 +116,6 @@ struct SubsheetView: View {
             )
             .frame(width: cellWidth, height: cellHeight)
         }
-    }
-
-    private func columnName(_ index: Int) -> String {
-        // Convert column index to letter (A, B, C, ... Z, AA, AB, ...)
-        var name = ""
-        var idx = index
-        repeat {
-            name = String(UnicodeScalar(65 + idx % 26)!) + name
-            idx = idx / 26 - 1
-        } while idx >= 0
-        return name
     }
 
     private func countPointsPlayed(row: Int) -> Int {
@@ -218,139 +196,6 @@ struct SubsheetView: View {
 // MARK: - Cell Position Identifiable
 extension SubsheetView.CellPosition: Identifiable {
     var id: String { "\(row),\(column)" }
-}
-
-// MARK: - Team Cell
-struct TeamCell: View {
-    let teamName: String
-
-    var body: some View {
-        Text(teamName.isEmpty ? "Team" : teamName)
-            .font(.system(size: 14, weight: .semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGray4))
-            .border(Color(.separator), width: 0.5)
-    }
-}
-
-// MARK: - Opponent Cell
-struct OpponentCell: View {
-    let opponentName: String
-    let onTap: () -> Void
-
-    var body: some View {
-        Text(opponentName.isEmpty ? "Opponent" : opponentName)
-            .font(.system(size: 14, weight: .semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGray4))
-            .border(Color(.separator), width: 0.5)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
-    }
-}
-
-// MARK: - Player Cell
-struct PlayerCell: View {
-    let playerName: String
-    let pointsPlayed: Int
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Spacer()
-            Text("\(pointsPlayed)")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.black)
-                .frame(width: 24, height: 24)
-                .background(Color.white)
-                .clipShape(Circle())
-            Text(playerName)
-                .font(.system(size: 14))
-        }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-        .background(Color(.systemGray6))
-        .border(Color(.separator), width: 0.5)
-    }
-}
-
-// MARK: - Score Cell
-struct ScoreCell: View {
-    let value: String
-    let onTap: () -> Void
-
-    var body: some View {
-        Text(value)
-            .font(.system(size: 14, weight: .medium))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGray5))
-            .border(Color(.separator), width: 0.5)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
-    }
-}
-
-// MARK: - Point Cell
-struct PointCell: View {
-    let value: String
-    let onTap: () -> Void
-
-    private var isFilled: Bool {
-        !value.isEmpty
-    }
-
-    var body: some View {
-        Text(value)
-            .font(.system(size: 14, weight: .medium))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemBackground))
-            .border(Color(.separator), width: isFilled ? 2 : 0.5)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
-    }
-}
-
-// MARK: - Cell Editor View
-struct CellEditorView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let cellLabel: String
-    let onSave: (String) -> Void
-
-    @State private var text: String
-
-    init(value: String, cellLabel: String, onSave: @escaping (String) -> Void) {
-        self.cellLabel = cellLabel
-        self.onSave = onSave
-        _text = State(initialValue: value)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Value", text: $text)
-                } header: {
-                    Text("Cell \(cellLabel)")
-                }
-            }
-            .navigationTitle("Edit Cell")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(text)
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium])
-    }
 }
 
 #Preview {
