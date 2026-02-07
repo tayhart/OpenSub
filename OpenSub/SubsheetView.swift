@@ -156,9 +156,19 @@ struct SubsheetView: View {
         if currentValue.isEmpty {
             // Check if we've reached the limit of 7 per column
             if countFilledInColumn(column: column) < 7 {
-                subsheet.setValue("1", row: row, column: column)
+                // Find the closest filled point cell to the left
+                var leftNumber = 0
+                for col in stride(from: column - 1, through: 1, by: -1) {
+                    let leftValue = subsheet.getValue(row: row, column: col)
+                    if !leftValue.isEmpty {
+                        leftNumber = Int(leftValue) ?? 0
+                        break
+                    }
+                }
+                subsheet.setValue("\(leftNumber + 1)", row: row, column: column)
             }
         } else {
+            // Clear the cell
             subsheet.setValue("", row: row, column: column)
         }
     }
@@ -289,18 +299,13 @@ struct PointCell: View {
     }
 
     var body: some View {
-        ZStack {
-            if isFilled {
-                Image(systemName: "circle.fill")
-                    .font(.system(size: 16))
-                    .foregroundColor(.accentColor)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
-        .border(Color(.separator), width: isFilled ? 2 : 0.5)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
+        Text(value)
+            .font(.system(size: 14, weight: .medium))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemBackground))
+            .border(Color(.separator), width: isFilled ? 2 : 0.5)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
     }
 }
 
