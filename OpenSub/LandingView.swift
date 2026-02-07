@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct LandingView: View {
     @Environment(\.modelContext) private var modelContext
@@ -16,8 +17,11 @@ struct LandingView: View {
     @State private var showingCreateSheet = false
     @State private var showingSettings = false
     @State private var selectedSubsheet: Subsheet?
+    @State private var editingSubsheet: Subsheet?
     @State private var editingTeam: Team?
     @State private var isCreatingTeam = false
+    @State private var exportingSubsheet: Subsheet?
+    @State private var exportFileURL: URL?
 
     private var settings: Settings {
         Settings.getOrCreate(context: modelContext)
@@ -77,6 +81,7 @@ struct LandingView: View {
                                     ForEach(games) { game in
                                         SubsheetCard(
                                             subsheet: game,
+                                            onEdit: { editingSubsheet = game },
                                             onExport: { exportSubsheet(game) },
                                             onDelete: { deleteSubsheet(game) }
                                         )
@@ -157,6 +162,12 @@ struct LandingView: View {
                     CreateSubsheetView { title, tag, opponentName, gameDate in
                         createSubsheet(title: title, tag: tag, opponentName: opponentName, gameDate: gameDate)
                     }
+                }
+                .sheet(item: $editingSubsheet) { subsheet in
+                    EditSubsheetView(subsheet: subsheet)
+                }
+                .sheet(item: $exportFileURL) { url in
+                    ShareSheet(activityItems: [url])
                 }
                 .sheet(isPresented: $showingSettings) {
                     if let event = selectedEvent {
@@ -246,13 +257,47 @@ struct LandingView: View {
     }
 
     private func exportSubsheet(_ subsheet: Subsheet) {
-        // TODO: Implement export functionality
+        // Generate CSV content
+        var csvContent = ""
+
+        // Add metadata header
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateStyle = .medium
+        dateFormatter.timeStyle = .short
+
+        // Build CSV rows
+        for row in 0..<24 {
+            var rowValues: [String] = []
+            for column in 0..<31 {
+                let value = subsheet.getValue(row: row, column: column)
+                // Escape quotes and wrap in quotes if contains comma
+                let escapedValue = value.replacingOccurrences(of: "\"", with: "\"\"")
+                if escapedValue.contains(",") || escapedValue.contains("\"") || escapedValue.contains("\n") {
+                    rowValues.append("\"\(escapedValue)\"")
+                } else {
+                    rowValues.append(escapedValue)
+                }
+            }
+            csvContent += rowValues.joined(separator: ",") + "\n"
+        }
+
+        // Write to temp file
+        let fileName = "\(subsheet.title.replacingOccurrences(of: " ", with: "_"))_\(dateFormatter.string(from: subsheet.gameDate).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")).csv"
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+
+        do {
+            try csvContent.write(to: tempURL, atomically: true, encoding: .utf8)
+            exportFileURL = tempURL
+        } catch {
+            print("Failed to export: \(error)")
+        }
     }
 }
 
 // MARK: - Subsheet Card
 struct SubsheetCard: View {
     let subsheet: Subsheet
+    var onEdit: () -> Void = {}
     var onExport: () -> Void = {}
     var onDelete: () -> Void = {}
 
@@ -280,6 +325,9 @@ struct SubsheetCard: View {
         .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
         .overlay(alignment: .bottomTrailing) {
             Menu {
+                Button(action: onEdit) {
+                    Label("Edit", systemImage: "pencil")
+                }
                 Button(action: onExport) {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
@@ -351,6 +399,80 @@ struct CreateSubsheetView: View {
         }
         .presentationDetents([.large])
     }
+}
+
+// MARK: - Edit Subsheet View
+struct EditSubsheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var subsheet: Subsheet
+
+    @State private var title: String
+    @State private var opponentName: String
+    @State private var tag: String
+    @State private var gameDate: Date
+
+    init(subsheet: Subsheet) {
+        self.subsheet = subsheet
+        _title = State(initialValue: subsheet.title)
+        _opponentName = State(initialValue: subsheet.getValue(row: 1, column: 0))
+        _tag = State(initialValue: subsheet.tag)
+        _gameDate = State(initialValue: subsheet.gameDate)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $title)
+                    TextField("Opponent Name", text: $opponentName)
+                }
+
+                Section {
+                    DatePicker("Date & Time", selection: $gameDate)
+                }
+
+                Section {
+                    TextField("Tag", text: $tag)
+                }
+            }
+            .navigationTitle("Edit Game")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        subsheet.title = title
+                        subsheet.tag = tag
+                        subsheet.gameDate = gameDate
+                        subsheet.setValue(opponentName, row: 1, column: 0)
+                        dismiss()
+                    }
+                    .disabled(title.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+}
+
+// MARK: - Share Sheet
+struct ShareSheet: UIViewControllerRepresentable {
+    let activityItems: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - URL Identifiable
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
 }
 
 #Preview {
