@@ -14,6 +14,7 @@ final class Subsheet {
     var title: String
     var tag: String
     var createdAt: Date
+    var gameDate: Date
     var cellData: [String: String]
 
     // Game settings
@@ -25,11 +26,12 @@ final class Subsheet {
     // Event relationship
     var event: Event?
 
-    init(title: String, tag: String = "") {
+    init(title: String, tag: String = "", gameDate: Date = Date()) {
         self.id = UUID()
         self.title = title
         self.tag = tag.isEmpty ? String(Calendar.current.component(.year, from: Date())) : tag
         self.createdAt = Date()
+        self.gameDate = gameDate
         self.cellData = [:]
         self.startedOnOffense = true
         self.timeoutsTaken = 0

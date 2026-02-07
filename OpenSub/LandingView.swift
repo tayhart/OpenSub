@@ -75,10 +75,14 @@ struct LandingView: View {
 
                                     // Existing games
                                     ForEach(games) { game in
-                                        SubsheetCard(subsheet: game)
-                                            .onTapGesture {
-                                                selectedSubsheet = game
-                                            }
+                                        SubsheetCard(
+                                            subsheet: game,
+                                            onExport: { exportSubsheet(game) },
+                                            onDelete: { deleteSubsheet(game) }
+                                        )
+                                        .onTapGesture {
+                                            selectedSubsheet = game
+                                        }
                                     }
                                 }
                                 .padding()
@@ -150,8 +154,8 @@ struct LandingView: View {
                     }
                 }
                 .sheet(isPresented: $showingCreateSheet) {
-                    CreateSubsheetView { title, tag, opponentName in
-                        createSubsheet(title: title, tag: tag, opponentName: opponentName)
+                    CreateSubsheetView { title, tag, opponentName, gameDate in
+                        createSubsheet(title: title, tag: tag, opponentName: opponentName, gameDate: gameDate)
                     }
                 }
                 .sheet(isPresented: $showingSettings) {
@@ -213,11 +217,11 @@ struct LandingView: View {
         }
     }
 
-    private func createSubsheet(title: String, tag: String, opponentName: String) {
+    private func createSubsheet(title: String, tag: String, opponentName: String, gameDate: Date) {
         guard let event = selectedEvent,
               let team = settings.currentTeam else { return }
 
-        let subsheet = Subsheet(title: title, tag: tag)
+        let subsheet = Subsheet(title: title, tag: tag, gameDate: gameDate)
         if !opponentName.isEmpty {
             subsheet.setValue(opponentName, row: 1, column: 0)
         }
@@ -233,19 +237,27 @@ struct LandingView: View {
         modelContext.insert(subsheet)
         selectedSubsheet = subsheet
     }
+
+    private func deleteSubsheet(_ subsheet: Subsheet) {
+        if selectedSubsheet?.id == subsheet.id {
+            selectedSubsheet = nil
+        }
+        modelContext.delete(subsheet)
+    }
+
+    private func exportSubsheet(_ subsheet: Subsheet) {
+        // TODO: Implement export functionality
+    }
 }
 
 // MARK: - Subsheet Card
 struct SubsheetCard: View {
     let subsheet: Subsheet
+    var onExport: () -> Void = {}
+    var onDelete: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Mini spreadsheet preview
-            SpreadsheetPreview()
-                .frame(height: 80)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-
             Text(subsheet.title)
                 .font(.headline)
                 .lineLimit(1)
@@ -257,30 +269,31 @@ struct SubsheetCard: View {
                 .padding(.vertical, 4)
                 .background(Color(.systemGray5))
                 .cornerRadius(4)
+
+            Spacer()
         }
         .padding(12)
-        .frame(height: 160)
+        .frame(height: 120)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.systemBackground))
         .cornerRadius(12)
         .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
-    }
-}
-
-// MARK: - Spreadsheet Preview (mini visual)
-struct SpreadsheetPreview: View {
-    var body: some View {
-        VStack(spacing: 1) {
-            ForEach(0..<4, id: \.self) { row in
-                HStack(spacing: 1) {
-                    ForEach(0..<5, id: \.self) { col in
-                        Rectangle()
-                            .fill(row == 0 || col == 0 ? Color(.systemGray4) : Color(.systemGray6))
-                    }
+        .overlay(alignment: .bottomTrailing) {
+            Menu {
+                Button(action: onExport) {
+                    Label("Export", systemImage: "square.and.arrow.up")
                 }
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .frame(width: 32, height: 32)
             }
+            .padding(8)
         }
-        .background(Color(.separator))
     }
 }
 
@@ -291,10 +304,11 @@ struct CreateSubsheetView: View {
     @State private var title = ""
     @State private var opponentName = ""
     @State private var tag: String
+    @State private var gameDate = Date()
 
-    let onCreate: (String, String, String) -> Void
+    let onCreate: (String, String, String, Date) -> Void
 
-    init(onCreate: @escaping (String, String, String) -> Void) {
+    init(onCreate: @escaping (String, String, String, Date) -> Void) {
         self.onCreate = onCreate
         // Default tag to current year
         _tag = State(initialValue: String(Calendar.current.component(.year, from: Date())))
@@ -306,6 +320,10 @@ struct CreateSubsheetView: View {
                 Section {
                     TextField("Title", text: $title)
                     TextField("Opponent Name", text: $opponentName)
+                }
+
+                Section {
+                    DatePicker("Date & Time", selection: $gameDate)
                 }
 
                 Section {
@@ -324,14 +342,14 @@ struct CreateSubsheetView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        onCreate(title, tag, opponentName)
+                        onCreate(title, tag, opponentName, gameDate)
                         dismiss()
                     }
                     .disabled(title.isEmpty)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
     }
 }
 
