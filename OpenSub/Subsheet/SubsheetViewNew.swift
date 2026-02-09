@@ -18,6 +18,8 @@ struct SubsheetViewNew: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var subsheet: Subsheet
 
+    @State private var horizontalOffset: CGFloat = 0
+
     private var team: Team? {
         Settings.getOrCreate(context: modelContext).currentTeam
     }
@@ -27,7 +29,7 @@ struct SubsheetViewNew: View {
     }
 
     var body: some View {
-        HStack {
+        HStack(spacing: 0) {
             VStack(spacing: .zero) {
                 Spacer()
                 Text(team?.name ?? "")
@@ -38,21 +40,21 @@ struct SubsheetViewNew: View {
             .frame(
                 maxWidth: Constants.firstClumnWidth,
                 maxHeight: Constants.topRowHeight)
-            ScoreRows()
+
+            ScoreRows(horizontalOffset: $horizontalOffset)
                 .frame(maxHeight: Constants.topRowHeight)
         }
         .padding(.horizontal)
         Spacer()
-        HStack {
-            ScrollView(.vertical, showsIndicators: false) {
+        ScrollView(.vertical, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 0) {
                 PlayerColumn(players: players)
                     .background {
                         Color.blue
                     }
                     .frame(width: Constants.firstClumnWidth)
-            }
-            ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                PointsView(rows: players.count)
+
+                PointsView(rows: players.count, horizontalOffset: $horizontalOffset)
                     .background {
                         Color.yellow
                     }
@@ -62,9 +64,11 @@ struct SubsheetViewNew: View {
     }
 
     struct ScoreRows: View {
+        @Binding var horizontalOffset: CGFloat
+
         var body: some View {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack (spacing: 0) {
+                HStack(spacing: 0) {
                     ForEach(0..<30, id:\.self) { column in
                         ScoreCell(
                             teamScore: column + 1,
@@ -75,6 +79,11 @@ struct SubsheetViewNew: View {
                     }
                 }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.x
+            } action: { _, newValue in
+                horizontalOffset = -newValue
+            }
         }
     }
 
@@ -82,11 +91,10 @@ struct SubsheetViewNew: View {
         let players: [Player]
 
         var body: some View {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(players) { player in
-                        PlayerCell(player: player)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(players) { player in
+                    PlayerCell(player: player)
+                        .frame(width: Constants.firstClumnWidth, height: Constants.cellHeight)
                 }
             }
         }
@@ -95,20 +103,25 @@ struct SubsheetViewNew: View {
     struct PointsView: View {
         let rows: Int
         let totalColumns = 30
+        @Binding var horizontalOffset: CGFloat
 
         var body: some View {
-            ScrollView(.horizontal, showsIndicators: true) {
-                ForEach(0..<rows, id:\.self) { row in
-                    HStack(spacing: 0) {
-                        ForEach(0..<totalColumns, id: \.self) { column in
-                            PointCell(row: row, column: column, onTap: {})
-                                .frame(
-                                    width: Constants.cellWidth,
-                                    height: Constants.cellHeight)
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ForEach(0..<totalColumns, id: \.self) { column in
+                        VStack(spacing: 0) {
+                            ForEach(0..<rows, id: \.self) { row in
+                                PointCell(row: row, column: column, onTap: {})
+                                    .frame(
+                                        width: Constants.cellWidth,
+                                        height: Constants.cellHeight)
+                            }
                         }
                     }
                 }
+                .offset(x: horizontalOffset)
             }
+            .clipped()
         }
     }
 }
