@@ -9,20 +9,17 @@ import SwiftUI
 
 // MARK: - Point Cell
 struct PointCell: View {
-    let value: String
+    let row: Int
+    let column: Int
     let onTap: () -> Void
 
-    private var isFilled: Bool {
-        !value.isEmpty
-    }
-
     var body: some View {
-        Text(value)
+        Text("\(row + column)")
             .font(.system(size: 14, weight: .medium))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemBackground))
-            .border(Color(.separator), width: isFilled ? 2 : 0.5)
             .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
+            .onTapGesture {
+                onTap()
+            }
     }
 }

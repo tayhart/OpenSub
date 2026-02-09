@@ -148,9 +148,12 @@ struct LandingView: View {
                     }
                 }
                 .navigationDestination(item: $selectedSubsheet) { subsheet in
-                    SubsheetView(subsheet: subsheet)
+                    SubsheetViewNew(subsheet: subsheet)
                         .navigationTitle(subsheet.title)
                         .navigationBarTitleDisplayMode(.inline)
+//                    SubsheetView(subsheet: subsheet)
+//                        .navigationTitle(subsheet.title)
+//                        .navigationBarTitleDisplayMode(.inline)
                 }
                 .navigationDestination(item: $editingTeam) { team in
                     TeamEditorView(team: team, isNewTeam: isCreatingTeam) {
@@ -165,7 +168,11 @@ struct LandingView: View {
                 }
                 .sheet(isPresented: $showingCreateSheet) {
                     CreateSubsheetView { title, tag, opponentName, gameDate in
-                        createSubsheet(title: title, tag: tag, opponentName: opponentName, gameDate: gameDate)
+                        createSubsheet(
+                            title: title,
+                            tag: tag,
+                            opponentName: opponentName,
+                            gameDate: gameDate)
                     }
                 }
                 .sheet(item: $editingSubsheet) { subsheet in
@@ -233,11 +240,20 @@ struct LandingView: View {
         }
     }
 
-    private func createSubsheet(title: String, tag: String, opponentName: String, gameDate: Date) {
+    private func createSubsheet(
+        title: String,
+        tag: String,
+        opponentName: String,
+        gameDate: Date
+    ) {
         guard let event = selectedEvent,
               let team = settings.currentTeam else { return }
 
-        let subsheet = Subsheet(title: title, tag: tag, gameDate: gameDate)
+        let subsheet = Subsheet(
+            title: title,
+            tag: tag,
+            gameDate: gameDate,
+            team: team)
         if !opponentName.isEmpty {
             subsheet.setValue(opponentName, row: 1, column: 0)
         }

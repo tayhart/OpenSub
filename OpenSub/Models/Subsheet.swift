@@ -1,4 +1,4 @@
-    //
+//
 //  Subsheet.swift
 //  OpenSub
 //
@@ -16,6 +16,7 @@ final class Subsheet {
     var createdAt: Date
     var gameDate: Date
     var cellData: [String: String]
+    var team: Team
 
     // Game settings
     var startedOnOffense: Bool
@@ -26,7 +27,12 @@ final class Subsheet {
     // Event relationship
     var event: Event?
 
-    init(title: String, tag: String = "", gameDate: Date = Date()) {
+    init(
+        title: String,
+        tag: String = "",
+        gameDate: Date = Date(),
+        team: Team
+    ) {
         self.id = UUID()
         self.title = title
         self.tag = tag.isEmpty ? String(Calendar.current.component(.year, from: Date())) : tag
@@ -37,6 +43,7 @@ final class Subsheet {
         self.timeoutsTaken = 0
         self.opponentTimeoutsTaken = 0
         self.startedOnLeftSide = true
+        self.team = team
     }
 
     // MARK: - Cell Access Helpers

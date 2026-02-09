@@ -82,14 +82,14 @@ struct SubsheetSettingsView: View {
     }
 }
 
-#Preview {
-    let container = try! ModelContainer(
-        for: Subsheet.self,
-        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-    )
-    let subsheet = Subsheet(title: "Preview Game")
-    container.mainContext.insert(subsheet)
-
-    return SubsheetSettingsView(subsheet: subsheet)
-        .modelContainer(container)
-}
+//#Preview {
+//    let container = try! ModelContainer(
+//        for: Subsheet.self,
+//        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+//    )
+//    let subsheet = Subsheet(title: "Preview Game", team: )
+//    container.mainContext.insert(subsheet)
+//
+//    return SubsheetSettingsView(subsheet: subsheet)
+//        .modelContainer(container)
+//}

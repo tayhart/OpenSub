@@ -9,7 +9,7 @@ import SwiftUI
 
 struct OpponentCell: View {
     let opponentName: String
-    let onTap: () -> Void
+    // let onTap: () -> Void
 
     var body: some View {
         Text(opponentName.isEmpty ? "Opponent" : opponentName)
@@ -18,6 +18,8 @@ struct OpponentCell: View {
             .background(Color(.systemGray4))
             .border(Color(.separator), width: 0.5)
             .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
+            .onTapGesture {
+                // todo: cell edit
+            }
     }
 }

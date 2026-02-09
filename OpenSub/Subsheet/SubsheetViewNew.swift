@@ -1,0 +1,175 @@
+//
+//  SubsheetViewNew.swift
+//  OpenSub
+//
+//  Created by Taylor Hartman on 2/6/26.
+//
+
+import SwiftUI
+import SwiftData
+
+struct SubsheetViewNew: View {
+    private struct Constants {
+        static let cellHeight: CGFloat = 40
+        static let cellWidth: CGFloat = 44
+        static let topRowHeight: CGFloat = 100
+        static let firstClumnWidth: CGFloat = 120
+    }
+    @Environment(\.modelContext) private var modelContext
+    @Bindable var subsheet: Subsheet
+
+    private var team: Team? {
+        Settings.getOrCreate(context: modelContext).currentTeam
+    }
+
+    var players: [Player] {
+        team?.players ?? []
+    }
+
+    var body: some View {
+        HStack {
+            VStack(spacing: .zero) {
+                Spacer()
+                Text(team?.name ?? "")
+                Spacer()
+                Text("fdsafdas")
+                Spacer()
+            }
+            .frame(
+                maxWidth: Constants.firstClumnWidth,
+                maxHeight: Constants.topRowHeight)
+            ScoreRows()
+                .frame(maxHeight: Constants.topRowHeight)
+        }
+        .padding(.horizontal)
+        Spacer()
+        HStack {
+            ScrollView(.vertical, showsIndicators: false) {
+                PlayerColumn(players: players)
+                    .background {
+                        Color.blue
+                    }
+                    .frame(width: Constants.firstClumnWidth)
+            }
+            ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                PointsView(rows: players.count)
+                    .background {
+                        Color.yellow
+                    }
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    struct ScoreRows: View {
+        var body: some View {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack (spacing: 0) {
+                    ForEach(0..<30, id:\.self) { column in
+                        ScoreCell(
+                            teamScore: column + 1,
+                            opponentScore: column,
+                            width: Constants.cellWidth,
+                            height: Constants.topRowHeight,
+                            onTap: {})
+                    }
+                }
+            }
+        }
+    }
+
+    struct PlayerColumn: View {
+        let players: [Player]
+
+        var body: some View {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(players) { player in
+                        PlayerCell(player: player)
+                    }
+                }
+            }
+        }
+    }
+
+    struct PointsView: View {
+        let rows: Int
+        let totalColumns = 30
+
+        var body: some View {
+            ScrollView(.horizontal, showsIndicators: true) {
+                ForEach(0..<rows, id:\.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(0..<totalColumns, id: \.self) { column in
+                            PointCell(row: row, column: column, onTap: {})
+                                .frame(
+                                    width: Constants.cellWidth,
+                                    height: Constants.cellHeight)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PreviewContainer {
+    static let shared: (container: ModelContainer, subsheet: Subsheet) = {
+        let container = try! ModelContainer(
+            for: Event.self, Subsheet.self, Team.self, Player.self, Settings.self, Role.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+
+        // Create team with default roles
+        let team = Team(name: "Element")
+        container.mainContext.insert(team)
+        team.createDefaultRoles()
+
+        // Add 24 players
+        let names = [
+            "Alex", "Jordan", "Taylor", "Morgan", "Casey",
+            "Riley", "Quinn", "Avery", "Parker", "Sage",
+            "River", "Skyler", "Dakota", "Finley", "Rowan",
+            "Cameron", "Hayden", "Emery", "Blake", "Drew",
+            "Jamie", "Reese", "Charlie", "Kendall"
+        ]
+
+        for name in names {
+            let player = Player(name: name, roles: [])
+            player.team = team
+            team.players.append(player)
+        }
+
+        // Create settings with current team
+        let settings = Settings()
+        settings.currentTeam = team
+        container.mainContext.insert(settings)
+
+        // Create event
+        let event = Event(name: "Test Tournament")
+        event.team = team
+        container.mainContext.insert(event)
+
+        // Create subsheet with player names populated
+        let subsheet = Subsheet(title: "Game 1", tag: "2026", gameDate: Date(), team: team)
+        subsheet.event = event
+        event.games.append(subsheet)
+
+        // Populate player names in first column
+        for (index, player) in team.players.enumerated() {
+            subsheet.setValue(player.name, row: index + 2, column: 0)
+        }
+
+        // Set opponent name
+        subsheet.setValue("Rival Team", row: 1, column: 0)
+
+        container.mainContext.insert(subsheet)
+
+        return (container, subsheet)
+    }()
+}
+
+#Preview {
+    SubsheetViewNew(subsheet: PreviewContainer.shared.subsheet)
+        .modelContainer(PreviewContainer.shared.container)
+}
