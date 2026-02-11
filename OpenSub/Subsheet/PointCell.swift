@@ -18,6 +18,7 @@ struct PointCell: View {
             .font(.system(size: 14, weight: .medium))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .border(Color(.separator), width: 0.5)
             .onTapGesture {
                 onTap()
             }

@@ -28,6 +28,8 @@ struct SubsheetViewNew: View {
         team?.players ?? []
     }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: .zero) {
@@ -61,6 +63,16 @@ struct SubsheetViewNew: View {
             }
         }
         .padding(.horizontal)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+            }
+        }
     }
 
     struct ScoreRows: View {
