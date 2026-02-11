@@ -151,9 +151,6 @@ struct LandingView: View {
                     SubsheetView(subsheet: subsheet)
                         .navigationTitle(subsheet.title)
                         .navigationBarTitleDisplayMode(.inline)
-//                    SubsheetView(subsheet: subsheet)
-//                        .navigationTitle(subsheet.title)
-//                        .navigationBarTitleDisplayMode(.inline)
                 }
                 .navigationDestination(item: $editingTeam) { team in
                     TeamEditorView(team: team, isNewTeam: isCreatingTeam) {
