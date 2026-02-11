@@ -148,7 +148,7 @@ struct LandingView: View {
                     }
                 }
                 .navigationDestination(item: $selectedSubsheet) { subsheet in
-                    SubsheetViewNew(subsheet: subsheet)
+                    SubsheetView(subsheet: subsheet)
                         .navigationTitle(subsheet.title)
                         .navigationBarTitleDisplayMode(.inline)
 //                    SubsheetView(subsheet: subsheet)

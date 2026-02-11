@@ -8,7 +8,7 @@
 import SwiftUI
 import SwiftData
 
-struct SubsheetViewNew: View {
+struct SubsheetView: View {
     private struct Constants {
         static let cellHeight: CGFloat = 40
         static let cellWidth: CGFloat = 44
@@ -195,6 +195,6 @@ private struct PreviewContainer {
 }
 
 #Preview {
-    SubsheetViewNew(subsheet: PreviewContainer.shared.subsheet)
+    SubsheetView(subsheet: PreviewContainer.shared.subsheet)
         .modelContainer(PreviewContainer.shared.container)
 }
