@@ -17,12 +17,6 @@ final class GameViewModel {
     /// Tracks the number of points each player has played, keyed by player ID
     private(set) var pointsPlayedByPlayer: [UUID: Int] = [:]
 
-    /// Team's score
-    private(set) var teamScore: Int = 0
-
-    /// Opponent's score
-    private(set) var opponentScore: Int = 0
-
     // MARK: - Computed Properties
 
     var team: Team {
@@ -72,41 +66,85 @@ final class GameViewModel {
         pointsPlayedByPlayer[player.id] = max(0, count)
     }
 
-    // MARK: - Score Tracking
+    // MARK: - Score Tracking (per column)
 
-    /// Increments the team's score
-    func incrementTeamScore() {
-        teamScore += 1
+    private func teamScoreKey(column: Int) -> String {
+        "teamScore,\(column)"
     }
 
-    /// Decrements the team's score
-    func decrementTeamScore() {
-        guard teamScore > 0 else { return }
-        teamScore -= 1
+    private func opponentScoreKey(column: Int) -> String {
+        "opponentScore,\(column)"
     }
 
-    /// Sets the team's score directly
-    func setTeamScore(_ score: Int) {
-        teamScore = max(0, score)
+    /// Returns whether the team scored at this column
+    func teamScoredAt(column: Int) -> Bool {
+        subsheet.cellData[teamScoreKey(column: column)] != nil
     }
 
-    /// Increments the opponent's score
-    func incrementOpponentScore() {
-        opponentScore += 1
+    /// Returns whether the opponent scored at this column
+    func opponentScoredAt(column: Int) -> Bool {
+        subsheet.cellData[opponentScoreKey(column: column)] != nil
     }
 
-    /// Decrements the opponent's score
-    func decrementOpponentScore() {
-        guard opponentScore > 0 else { return }
-        opponentScore -= 1
+    /// Calculates cumulative team score through the given column
+    func cumulativeTeamScore(through column: Int) -> Int {
+        var score = 0
+        for col in 0...column {
+            if teamScoredAt(column: col) {
+                score += 1
+            }
+        }
+        return score
     }
 
-    /// Sets the opponent's score directly
-    func setOpponentScore(_ score: Int) {
-        opponentScore = max(0, score)
+    /// Calculates cumulative opponent score through the given column
+    func cumulativeOpponentScore(through column: Int) -> Int {
+        var score = 0
+        for col in 0...column {
+            if opponentScoredAt(column: col) {
+                score += 1
+            }
+        }
+        return score
+    }
+
+    /// Toggles team score at column. Returns true if score was added, false if cleared.
+    @discardableResult
+    func toggleTeamScore(at column: Int) -> Bool {
+        let key = teamScoreKey(column: column)
+        if subsheet.cellData[key] != nil {
+            subsheet.cellData.removeValue(forKey: key)
+            return false
+        } else {
+            subsheet.cellData[key] = "1"
+            return true
+        }
+    }
+
+    /// Toggles opponent score at column. Returns true if score was added, false if cleared.
+    @discardableResult
+    func toggleOpponentScore(at column: Int) -> Bool {
+        let key = opponentScoreKey(column: column)
+        if subsheet.cellData[key] != nil {
+            subsheet.cellData.removeValue(forKey: key)
+            return false
+        } else {
+            subsheet.cellData[key] = "1"
+            return true
+        }
     }
 
     // MARK: - Computed Stats
+
+    /// Current team score (total points scored)
+    var teamScore: Int {
+        subsheet.cellData.keys.filter { $0.hasPrefix("teamScore,") }.count
+    }
+
+    /// Current opponent score (total points scored)
+    var opponentScore: Int {
+        subsheet.cellData.keys.filter { $0.hasPrefix("opponentScore,") }.count
+    }
 
     /// Total points played in the game
     var totalPointsPlayed: Int {

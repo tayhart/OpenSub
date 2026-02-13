@@ -44,7 +44,7 @@ struct SubsheetView: View {
                 maxWidth: Constants.firstClumnWidth,
                 maxHeight: Constants.topRowHeight)
 
-            ScoreRows(horizontalOffset: $horizontalOffset)
+            ScoreRows(viewModel: viewModel, horizontalOffset: $horizontalOffset)
                 .frame(maxHeight: Constants.topRowHeight)
         }
         .padding(.horizontal)
@@ -82,18 +82,31 @@ struct SubsheetView: View {
     }
 
     struct ScoreRows: View {
+        var viewModel: GameViewModel?
         @Binding var horizontalOffset: CGFloat
+        let totalColumns = 30
 
         var body: some View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
-                    ForEach(0..<30, id:\.self) { column in
+                    ForEach(0..<totalColumns, id: \.self) { column in
+                        let teamScore = viewModel?.cumulativeTeamScore(through: column) ?? 0
+                        let opponentScore = viewModel?.cumulativeOpponentScore(through: column) ?? 0
+                        let hasTeamScore = viewModel?.teamScoredAt(column: column) ?? false
+                        let hasOpponentScore = viewModel?.opponentScoredAt(column: column) ?? false
+
                         ScoreCell(
-                            teamScore: column + 1,
-                            opponentScore: column,
+                            teamScore: hasTeamScore ? "\(teamScore)" : "",
+                            opponentScore: hasOpponentScore ? "\(opponentScore)" : "",
                             width: Constants.cellWidth,
                             height: Constants.topRowHeight,
-                            onTap: {})
+                            onTapTeam: {
+                                viewModel?.toggleTeamScore(at: column)
+                            },
+                            onTapOpponent: {
+                                viewModel?.toggleOpponentScore(at: column)
+                            }
+                        )
                     }
                 }
             }
