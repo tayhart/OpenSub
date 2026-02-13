@@ -17,6 +17,7 @@ struct SubsheetView: View {
     }
     @Environment(\.modelContext) private var modelContext
     @Bindable var subsheet: Subsheet
+    @State private var viewModel: GameViewModel?
 
     @State private var horizontalOffset: CGFloat = 0
 
@@ -56,14 +57,19 @@ struct SubsheetView: View {
                     }
                     .frame(width: Constants.firstClumnWidth)
 
-                PointsView(rows: players.count, horizontalOffset: $horizontalOffset)
-                    .background {
-                        Color.yellow
-                    }
+                PointsView(
+                    viewModel: viewModel,
+                    horizontalOffset: $horizontalOffset
+                )
             }
         }
         .padding(.horizontal)
         .navigationBarBackButtonHidden(true)
+        .onAppear {
+            if viewModel == nil {
+                viewModel = GameViewModel(subsheet: subsheet)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -113,20 +119,30 @@ struct SubsheetView: View {
     }
 
     struct PointsView: View {
-        let rows: Int
+        var viewModel: GameViewModel?
         let totalColumns = 30
         @Binding var horizontalOffset: CGFloat
+
+        private var players: [Player] {
+            viewModel?.players ?? []
+        }
 
         var body: some View {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     ForEach(0..<totalColumns, id: \.self) { column in
                         VStack(spacing: 0) {
-                            ForEach(0..<rows, id: \.self) { row in
-                                PointCell(row: row, column: column, onTap: {})
-                                    .frame(
-                                        width: Constants.cellWidth,
-                                        height: Constants.cellHeight)
+                            ForEach(Array(players.enumerated()), id: \.element.id) { row, player in
+                                let dataColumn = column + 1
+                                PointCell(
+                                    value: viewModel?.subsheet.getValue(row: row, column: dataColumn) ?? "",
+                                    onTap: {
+                                        handleCellTap(row: row, column: dataColumn, player: player)
+                                    }
+                                )
+                                .frame(
+                                    width: Constants.cellWidth,
+                                    height: Constants.cellHeight)
                             }
                         }
                     }
@@ -134,6 +150,22 @@ struct SubsheetView: View {
                 .offset(x: horizontalOffset)
             }
             .clipped()
+        }
+
+        private func handleCellTap(row: Int, column: Int, player: Player) {
+            guard let viewModel else { return }
+            let currentValue = viewModel.subsheet.getValue(row: row, column: column)
+
+            if currentValue.isEmpty {
+                // Cell is empty: set to points played + 1, then increment
+                let pointsPlayed = viewModel.pointsPlayed(for: player)
+                viewModel.subsheet.setValue("\(pointsPlayed + 1)", row: row, column: column)
+                viewModel.incrementPointsPlayed(for: player)
+            } else {
+                // Cell has value: clear it and decrement
+                viewModel.subsheet.setValue("", row: row, column: column)
+                viewModel.decrementPointsPlayed(for: player)
+            }
         }
     }
 }
